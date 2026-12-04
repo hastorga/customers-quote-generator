@@ -6,17 +6,17 @@ anyio==4.16.0
     # via httpx
 blinker==1.9.0
     # via flask
-certifi==2026.10.23
+certifi==2026.11.20
     # via
     #   httpcore
     #   httpx
 cffi==2.1.1 ; platform_python_implementation != 'PyPy'
     # via cryptography
-charset-normalizer==3.5.2
+charset-normalizer==3.5.3
     # via reportlab
 click==8.5.1
     # via flask
-cryptography==50.0.2
+cryptography==51.0.1
     # via pyjwt
 deprecation==2.1.0
     # via
@@ -42,7 +42,7 @@ httpx==0.28.1
     #   supabase-functions
 hyperframe==6.1.0
     # via h2
-idna==3.20
+idna==3.21
     # via
     #   anyio
     #   httpx
@@ -58,7 +58,7 @@ markupsafe==3.0.4
     #   werkzeug
 multidict==7.2.1
     # via yarl
-packaging==26.3
+packaging==26.4
     # via deprecation
 pillow==13.0.0
     # via reportlab
@@ -68,13 +68,13 @@ propcache==0.5.4
     # via yarl
 pycparser==3.12 ; implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'
     # via cffi
-pydantic==2.14.3
+pydantic==2.14.4
     # via
     #   postgrest
     #   realtime
     #   storage3
     #   supabase-auth
-pydantic-core==2.50.4
+pydantic-core==2.50.5
     # via pydantic
 pyjwt==2.15.1
     # via supabase-auth
@@ -82,7 +82,7 @@ python-dotenv==1.2.4
     # via customers-quote-generator
 realtime==2.34.1
     # via supabase
-reportlab==5.1.0
+reportlab==5.1.3
     # via customers-quote-generator
 storage3==2.34.1
     # via supabase
