@@ -18,6 +18,7 @@ from quote_generator.core.models import ClientInfo, QuoteDocument, QuoteItem
 from quote_generator.services.pdf_service import render_quote_pdf
 from quote_generator.utils.customers import detect_is_company
 from quote_generator.utils.dates import today_in_chile
+from quote_generator.utils.errors import UserError
 from quote_generator.utils.filenames import quote_filename
 from quote_generator.supabase_client import (
     CallerRejected,
@@ -40,6 +41,10 @@ ALLOWED_ORIGINS = {
     "http://localhost:5001",
     "http://localhost:3000",
 }
+
+INTERNAL_ERROR_MESSAGE = (
+    "No se pudo generar la cotización. Intenta de nuevo; si persiste, avisa al administrador."
+)
 
 app = Flask(__name__)
 
@@ -87,6 +92,12 @@ def _not_found(e: Exception) -> tuple[Response, int]:
 def _method_not_allowed(e: Exception) -> tuple[Response, int]:
     logger.warning("405 %s %s", request.method, request.path)
     return jsonify({"error": "método no permitido"}), 405
+
+
+@app.errorhandler(500)
+def _internal_error(e: Exception) -> tuple[Response, int]:
+    # Flask has already logged the exception and its traceback.
+    return jsonify({"error": INTERNAL_ERROR_MESSAGE}), 500
 
 
 def _validate_items(items: list[dict], is_prospect: bool) -> str | None:
@@ -176,8 +187,9 @@ def generate_quotation():
         error = _validate_items(items, is_prospect)
         if error:
             return _cors(jsonify({"error": error})), 400
-    except (KeyError, TypeError) as e:
-        return _cors(jsonify({"error": str(e)})), 400
+    except (KeyError, TypeError):
+        logger.warning("Cuerpo de la solicitud inválido", exc_info=True)
+        return _cors(jsonify({"error": "solicitud inválida"})), 400
 
     if access_token is not None:
         # The branch comes from the caller's token, never from the body (#812).
@@ -198,7 +210,7 @@ def generate_quotation():
 
         # Before anything else: an unconfigured branch must not get as far as a
         # quote number, which nextval_for_quote would burn on a document that is
-        # never issued. fetch_issuer raises ValueError, which the handler below
+        # never issued. fetch_issuer raises UserError, which the handler below
         # turns into a 400 the operator can act on.
         issuer = fetch_issuer(branch_id)
 
@@ -289,11 +301,8 @@ def generate_quotation():
         )
         return _cors(response)
 
-    except ValueError as e:
+    except UserError as e:
         return _cors(jsonify({"error": str(e)})), 400
-    except Exception as e:
-        logger.exception("Error generando cotización: %s", e)
-        return _cors(jsonify({"error": str(e)})), 500
 
 
 if __name__ == "__main__":

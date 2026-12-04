@@ -13,6 +13,7 @@ from supabase import Client, create_client
 from quote_generator.core.constants import COMPANY_NAME, COMPANY_TAX_ID, split_print_lines
 from quote_generator.core.models import IssuerInfo
 from quote_generator.utils.discounts import validate_prospect_discount
+from quote_generator.utils.errors import UserError
 
 
 def _get_client() -> Client:
@@ -152,7 +153,7 @@ def fetch_issuer(branch_id: str) -> IssuerInfo:
     try:
         UUID(str(branch_id))
     except ValueError:
-        raise ValueError("branch_id no es un identificador de sucursal válido") from None
+        raise UserError("branch_id no es un identificador de sucursal válido") from None
 
     client = _get_client()
     row = (
@@ -166,7 +167,7 @@ def fetch_issuer(branch_id: str) -> IssuerInfo:
     # empty list to be turned into the message below, not as a PostgREST error.
     rows = cast(list[dict[str, Any]], row.data or [])
     if not rows:
-        raise ValueError(f"La sucursal {branch_id} no existe")
+        raise UserError(f"La sucursal {branch_id} no existe")
     data = rows[0]
 
     # Strip before judging: a field holding only spaces is missing, but " " is
@@ -182,7 +183,7 @@ def fetch_issuer(branch_id: str) -> IssuerInfo:
 
     missing = [field for field in REQUIRED_ISSUER_FIELDS if not values[field]]
     if missing:
-        raise ValueError(
+        raise UserError(
             f"La sucursal «{data.get('name') or branch_id}» no tiene datos de emisor "
             f"configurados ({', '.join(missing)}); no se puede emitir la cotización"
         )
@@ -200,7 +201,7 @@ def fetch_issuer(branch_id: str) -> IssuerInfo:
 
 
 def fetch_cylinder(cylinder_id: int) -> CylinderData:
-    """Fetch a cylinder by ID. Raises ValueError if cylinder_price is not set."""
+    """Fetch a cylinder by ID. Raises UserError if cylinder_price is not set."""
     client = _get_client()
     row = (
         client.table("cylinders")
@@ -211,7 +212,7 @@ def fetch_cylinder(cylinder_id: int) -> CylinderData:
     )
     d = cast(dict[str, Any], row.data)
     if d["cylinder_price"] is None:
-        raise ValueError(f"El cilindro {cylinder_id} no tiene precio de envase definido")
+        raise UserError(f"El cilindro {cylinder_id} no tiene precio de envase definido")
     return CylinderData(
         id=int(d["id"]),
         name=str(d["name"]),
