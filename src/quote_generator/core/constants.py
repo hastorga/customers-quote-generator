@@ -51,6 +51,17 @@ COMPANY_TAX_ID = "91.806.000-6"
 VALIDITY_DAYS = 10
 TAX_RATE = 0.19
 
+# Highest discount a prospect quote may ask for, by format, as a fraction.
+# 15 kg, VM aluminium and 45 kg are the distributor's commercial ceilings; 5 and
+# 11 kg have none on file, so they take the highest in force on 2026-12-04.
+PROSPECT_DISCOUNT_CAPS: dict[str, float] = {
+    "GAS05N": 0.23,
+    "GAS11N": 0.43,
+    "GAS15N": 0.43,
+    "GAS15VMA": 0.37,
+    "GAS45N": 0.38,
+}
+
 # Commercial blocks printed under the totals.
 COMMERCIAL_TERMS: tuple[str, ...] = (
     "Precios en CLP con descuento aplicado.",
