@@ -321,6 +321,20 @@ class TestResolveItems:
         # customer_discounts should NOT have been queried (only list_prices table)
         mock_client.table.assert_called_once_with("list_prices")
 
+    def test_prospect_refill_over_the_cap_is_refused(self):
+        lp_data = {"id": "lp-1", "format_code": "GAS45N", "price": 34450}
+        mock_client = MagicMock()
+        mock_client.table.return_value = _mock_chain(_make_response(lp_data))
+
+        with patch("quote_generator.supabase_client._get_client", return_value=mock_client):
+            with pytest.raises(ValueError, match="38%"):
+                resolve_items(
+                    None,
+                    [{"list_price_id": "lp-1", "quantity": 1, "discount_pct": 0.5}],
+                    self._REF,
+                    is_prospect=True,
+                )
+
     def test_cylinder_item_resolved_from_cylinders_table(self):
         cyl_data = {"id": 2, "name": "11 Kg", "cylinder_price": 85000, "format_code": "GAS11N"}
         mock_client = MagicMock()

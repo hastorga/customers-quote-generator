@@ -32,6 +32,12 @@ The quotation is saved under the branch the RPC returns; a `branch_id` in the bo
 ignored. Refusals map to 401 (bad or missing token), 403 (role), 404 (row of another
 branch) and 400 (malformed id).
 
+### Prospect discount limits
+
+A prospect quote sends its own `discount_pct` (a fraction). It is refused with a 400 above the
+format's cap in `PROSPECT_DISCOUNT_CAPS` (`core/constants.py`), below 0, or for a format with no
+cap on file. Customer quotes take the discount stored in the database.
+
 ## Installation
 
 ```bash
