@@ -38,6 +38,12 @@ A prospect quote sends its own `discount_pct` (a fraction). It is refused with a
 format's cap in `PROSPECT_DISCOUNT_CAPS` (`core/constants.py`), below 0, or for a format with no
 cap on file. Customer quotes take the discount stored in the database.
 
+### Error responses
+
+Messages written for the person quoting (`UserError`) and caller refusals are returned as they
+are. Any other failure is logged and answered with a generic 500, so database and configuration
+details never reach the client.
+
 ## Installation
 
 ```bash
