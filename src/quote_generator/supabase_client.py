@@ -12,6 +12,7 @@ from supabase import Client, create_client
 
 from quote_generator.core.constants import COMPANY_NAME, COMPANY_TAX_ID, split_print_lines
 from quote_generator.core.models import IssuerInfo
+from quote_generator.utils.dates import today_in_chile
 
 
 def _get_client() -> Client:
@@ -317,7 +318,7 @@ def save_quotation(
     ``current_branch_id()`` resolves to NULL and violates the NOT NULL constraint.
     """
     client = _get_client()
-    today = date.today().isoformat()
+    today = today_in_chile().isoformat()
 
     q_payload: dict[str, Any] = {
         "number": number,

@@ -4,7 +4,6 @@ import logging
 import os
 import sys
 import tempfile
-from datetime import date
 from pathlib import Path
 
 from flask import Flask, Response, jsonify, request
@@ -18,6 +17,7 @@ from quote_generator.core.constants import VALIDITY_DAYS
 from quote_generator.core.models import ClientInfo, QuoteDocument, QuoteItem
 from quote_generator.services.pdf_service import render_quote_pdf
 from quote_generator.utils.customers import detect_is_company
+from quote_generator.utils.dates import today_in_chile
 from quote_generator.utils.filenames import quote_filename
 from quote_generator.supabase_client import (
     CallerRejected,
@@ -194,7 +194,7 @@ def generate_quotation():
         logger.warning("Cotización sin token de usuario (QUOTATION_REQUIRE_AUTH desactivado)")
 
     try:
-        today = date.today()
+        today = today_in_chile()
 
         # Before anything else: an unconfigured branch must not get as far as a
         # quote number, which nextval_for_quote would burn on a document that is

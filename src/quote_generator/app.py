@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import argparse
-from datetime import date
 from pathlib import Path
 
 from quote_generator.core.constants import VALIDITY_DAYS
 from quote_generator.core.models import ClientInfo, QuoteDocument, QuoteItem
 from quote_generator.utils.customers import detect_is_company
+from quote_generator.utils.dates import today_in_chile
 from quote_generator.utils.filenames import quote_filename
 from quote_generator.services.pdf_service import render_quote_pdf
 from quote_generator.supabase_client import (
@@ -31,7 +31,7 @@ def run() -> None:
     parser.add_argument("--notes", default=None, help="Notas opcionales para la cotización")
     args = parser.parse_args()
 
-    today = date.today()
+    today = today_in_chile()
 
     issuer = fetch_issuer(args.branch_id)
     customer = fetch_customer(args.customer_id)
