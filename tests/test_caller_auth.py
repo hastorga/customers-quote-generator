@@ -35,8 +35,11 @@ def module():
 @pytest.fixture()
 def quote_pipeline(module, monkeypatch):
     """Stub everything after the caller check, keeping save_quotation observable."""
+    from quote_generator.core.models import IssuerInfo
     from quote_generator.supabase_client import CustomerData, ResolvedItem
 
+    issuer = IssuerInfo("ABASTIBLE S.A.", "91.806.000-6", "Oficina", "Calle 1", "123", "oficina@example.com")
+    monkeypatch.setattr(module, "fetch_issuer", lambda _id: issuer)
     monkeypatch.setattr(module, "fetch_customer", lambda _id: CustomerData(name="Acme", rut="76.123.456-7"))
     monkeypatch.setattr(
         module,
