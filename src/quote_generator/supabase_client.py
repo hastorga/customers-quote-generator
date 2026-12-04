@@ -13,6 +13,7 @@ from supabase import Client, create_client
 from quote_generator.core.constants import COMPANY_NAME, COMPANY_TAX_ID, split_print_lines
 from quote_generator.core.models import IssuerInfo
 from quote_generator.utils.dates import today_in_chile
+from quote_generator.utils.discounts import validate_prospect_discount
 
 
 def _get_client() -> Client:
@@ -272,7 +273,7 @@ def resolve_items(
         unit_price = int(lp["price"])
 
         if is_prospect:
-            discount_pct = float(item["discount_pct"])
+            discount_pct = validate_prospect_discount(format_code, item["discount_pct"])
         else:
             disc_rows = (
                 client.table("customer_discounts")
