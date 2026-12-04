@@ -86,6 +86,7 @@ def run() -> None:
         resolved,
         args.notes,
         branch_id=args.branch_id,
+        quote_date=today,
     )
 
     print(f"PDF generado: {output_path}")

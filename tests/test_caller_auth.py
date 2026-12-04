@@ -90,6 +90,7 @@ def test_request_without_token_still_works_while_auth_is_optional(module, monkey
 
     assert response.status_code == 200
     assert quote_pipeline.call_args.kwargs["branch_id"] == OTHER_BRANCH
+    assert quote_pipeline.call_args.kwargs["quote_date"] == module.today_in_chile()
 
 
 def test_rejected_token_is_answered_with_its_status(module, monkeypatch, quote_pipeline):

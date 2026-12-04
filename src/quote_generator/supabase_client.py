@@ -12,7 +12,6 @@ from supabase import Client, create_client
 
 from quote_generator.core.constants import COMPANY_NAME, COMPANY_TAX_ID, split_print_lines
 from quote_generator.core.models import IssuerInfo
-from quote_generator.utils.dates import today_in_chile
 from quote_generator.utils.discounts import validate_prospect_discount
 
 
@@ -309,51 +308,44 @@ def save_quotation(
     notes: str | None,
     *,
     branch_id: str,
+    quote_date: date,
     prospect_name: str | None = None,
     prospect_rut: str | None = None,
 ) -> str:
-    """Insert quotation and its items into Supabase, returning the new quotation id.
+    """Store the quotation and its items, returning the new quotation id.
 
-    ``branch_id`` must be supplied explicitly: this service inserts with the
-    service-role key (no authenticated user), so the ``branch_id`` column default
-    ``current_branch_id()`` resolves to NULL and violates the NOT NULL constraint.
+    The ``save_quotation`` database function writes both in one transaction, so a
+    failure never leaves a quotation without its lines.
+
+    ``quote_date`` is the date printed on the PDF. ``branch_id`` must be supplied
+    explicitly: this service writes with the service-role key (no authenticated
+    user), which has no current branch.
     """
-    client = _get_client()
-    today = today_in_chile().isoformat()
-
-    q_payload: dict[str, Any] = {
-        "number": number,
-        "date": today,
-        "branch_id": branch_id,
-        "customer_id": customer_id,
-        "contact_name": contact_name,
-        "status": "draft",
-        "notes": notes or "",
-    }
-    if prospect_name is not None:
-        q_payload["prospect_name"] = prospect_name
-    if prospect_rut is not None:
-        q_payload["prospect_rut"] = prospect_rut
-
-    q_row = client.table("quotations").insert(q_payload).execute()
-    q_data = cast(list[dict[str, Any]], q_row.data)
-    quotation_id = str(q_data[0]["id"])
-
-    qi_rows: list[Any] = [
+    items: list[dict[str, Any]] = [
         {
-            "quotation_id": quotation_id,
-            "branch_id": branch_id,
             "list_price_id": item.list_price_id,
             "cylinder_id": item.cylinder_id,
-            "position": idx + 1,
             "format_code": item.format_code,
             "description": item.description,
             "quantity": item.quantity,
             "unit_price": item.unit_price_with_tax,
             "discount_pct": item.discount_pct,
         }
-        for idx, item in enumerate(resolved_items)
+        for item in resolved_items
     ]
-    client.table("quotation_items").insert(qi_rows).execute()
+    result = _get_client().rpc(
+        "save_quotation",
+        {
+            "p_number": number,
+            "p_date": quote_date.isoformat(),
+            "p_branch_id": branch_id,
+            "p_customer_id": customer_id,
+            "p_contact_name": contact_name,
+            "p_notes": notes or "",
+            "p_prospect_name": prospect_name,
+            "p_prospect_rut": prospect_rut,
+            "p_items": items,
+        },
+    ).execute()
 
-    return quotation_id
+    return str(result.data)
