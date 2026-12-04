@@ -415,106 +415,70 @@ class TestResolveItems:
 # ---------------------------------------------------------------------------
 
 class TestSaveQuotation:
+    _DATE = date(2026, 12, 4)
+
+    def _save(self, items, customer_id="cust-1", contact_name="X", notes=None, **kwargs):
+        """Run save_quotation against a mocked client; returns (result, client)."""
+        client = MagicMock()
+        client.rpc.return_value.execute.return_value = _make_response("quot-uuid-1")
+        with patch("quote_generator.supabase_client._get_client", return_value=client):
+            result = save_quotation(
+                42, customer_id, contact_name, items, notes,
+                branch_id="branch-1", quote_date=self._DATE, **kwargs,
+            )
+        return result, client
+
     def test_returns_quotation_id(self):
-        mock_client = MagicMock()
-        q_chain = _mock_chain(_make_response([{"id": "quot-uuid-1"}]))
-        qi_chain = _mock_chain(_make_response([]))
-        mock_client.table.side_effect = [q_chain, qi_chain]
+        result, _client = self._save([ResolvedItem("lp-1", "GAS-45", "Despacho", 5, 34450, 0.1)])
+        assert result == "quot-uuid-1"
 
-        items = [
-            ResolvedItem("lp-1", "GAS-45", "Despacho", 5, 34450, 10.0),
+    def test_writes_header_and_items_in_a_single_call(self):
+        _result, client = self._save(
+            [ResolvedItem("lp-1", "GAS-45", "Desc", 2, 10000, 0.0)],
+            contact_name="María", notes="nota",
+        )
+
+        client.table.assert_not_called()
+        client.rpc.assert_called_once()
+        name, params = client.rpc.call_args.args
+        assert name == "save_quotation"
+        assert {key: value for key, value in params.items() if key != "p_items"} == {
+            "p_number": 42,
+            "p_date": "2026-12-04",
+            "p_branch_id": "branch-1",
+            "p_customer_id": "cust-1",
+            "p_contact_name": "María",
+            "p_notes": "nota",
+            "p_prospect_name": None,
+            "p_prospect_rut": None,
+        }
+
+    def test_sends_items_in_print_order(self):
+        _result, client = self._save([
+            ResolvedItem("lp-1", "A", "Desc A", 1, 1000, 0.0),
+            ResolvedItem(None, "GAS11N", "Cilindro nuevo", 2, 85000, 0.0, cylinder_id=2),
+        ])
+
+        assert client.rpc.call_args.args[1]["p_items"] == [
+            {"list_price_id": "lp-1", "cylinder_id": None, "format_code": "A",
+             "description": "Desc A", "quantity": 1, "unit_price": 1000, "discount_pct": 0.0},
+            {"list_price_id": None, "cylinder_id": 2, "format_code": "GAS11N",
+             "description": "Cilindro nuevo", "quantity": 2, "unit_price": 85000, "discount_pct": 0.0},
         ]
-
-        with patch("quote_generator.supabase_client._get_client", return_value=mock_client):
-            qid = save_quotation(42, "cust-1", "Juan", items, notes=None, branch_id="branch-1")
-
-        assert qid == "quot-uuid-1"
-
-    def test_inserts_correct_quotation_fields(self):
-        mock_client = MagicMock()
-        q_chain = _mock_chain(_make_response([{"id": "q-id"}]))
-        qi_chain = _mock_chain(_make_response([]))
-        mock_client.table.side_effect = [q_chain, qi_chain]
-
-        items = [ResolvedItem("lp-1", "GAS-45", "Desc", 2, 10000, 0.0)]
-
-        with patch("quote_generator.supabase_client._get_client", return_value=mock_client):
-            save_quotation(7, "cust-7", "María", items, notes="nota", branch_id="branch-7")
-
-        inserted = q_chain.insert.call_args[0][0]
-        assert inserted["number"] == 7
-        assert inserted["customer_id"] == "cust-7"
-        assert inserted["contact_name"] == "María"
-        assert inserted["status"] == "draft"
-        assert inserted["notes"] == "nota"
-        assert inserted["branch_id"] == "branch-7"
-
-    def test_inserts_quotation_items_with_positions(self):
-        mock_client = MagicMock()
-        q_chain = _mock_chain(_make_response([{"id": "q-id"}]))
-        qi_chain = _mock_chain(_make_response([]))
-        mock_client.table.side_effect = [q_chain, qi_chain]
-
-        items = [
-            ResolvedItem(list_price_id="lp-1", format_code="A", quantity=1, unit_price_with_tax=1000, discount_pct=0.0, description="Desc A"),
-            ResolvedItem(list_price_id="lp-2", format_code="B", quantity=2, unit_price_with_tax=2000, discount_pct=5.0, description="Desc B"),
-        ]
-
-        with patch("quote_generator.supabase_client._get_client", return_value=mock_client):
-            save_quotation(1, "cust-1", "X", items, notes=None, branch_id="branch-1")
-
-        qi_inserted = qi_chain.insert.call_args[0][0]
-        assert qi_inserted[0]["position"] == 1
-        assert qi_inserted[1]["position"] == 2
-        assert qi_inserted[0]["format_code"] == "A"
-        assert qi_inserted[1]["discount_pct"] == 5.0
-        assert qi_inserted[0]["branch_id"] == "branch-1"
-        assert qi_inserted[1]["branch_id"] == "branch-1"
 
     def test_notes_defaults_to_empty_string_when_none(self):
-        mock_client = MagicMock()
-        q_chain = _mock_chain(_make_response([{"id": "q-id"}]))
-        qi_chain = _mock_chain(_make_response([]))
-        mock_client.table.side_effect = [q_chain, qi_chain]
-
-        with patch("quote_generator.supabase_client._get_client", return_value=mock_client):
-            save_quotation(1, "c", "X", [ResolvedItem(list_price_id="lp-1", format_code="A", description="", quantity=1, unit_price_with_tax=100, discount_pct=0.0)], notes=None, branch_id="branch-1")
-
-        inserted = q_chain.insert.call_args[0][0]
-        assert inserted["notes"] == ""
+        _result, client = self._save([ResolvedItem("lp-1", "A", "", 1, 100, 0.0)])
+        assert client.rpc.call_args.args[1]["p_notes"] == ""
 
     def test_prospect_quotation_saves_name_and_rut(self):
-        mock_client = MagicMock()
-        q_chain = _mock_chain(_make_response([{"id": "q-id"}]))
-        qi_chain = _mock_chain(_make_response([]))
-        mock_client.table.side_effect = [q_chain, qi_chain]
+        _result, client = self._save(
+            [ResolvedItem("lp-1", "GAS11N", "Gas 11 kg", 5, 11900, 0.12)],
+            customer_id=None,
+            prospect_name="Comercio El Roble",
+            prospect_rut="12.345.678-9",
+        )
 
-        items = [ResolvedItem(list_price_id="lp-1", format_code="GAS11N", description="Gas 11 kg", quantity=5, unit_price_with_tax=11900, discount_pct=0.12)]
-
-        with patch("quote_generator.supabase_client._get_client", return_value=mock_client):
-            save_quotation(
-                10, None, "Juan", items, notes=None,
-                branch_id="branch-1",
-                prospect_name="Comercio El Roble",
-                prospect_rut="12.345.678-9",
-            )
-
-        inserted = q_chain.insert.call_args[0][0]
-        assert inserted["customer_id"] is None
-        assert inserted["prospect_name"] == "Comercio El Roble"
-        assert inserted["prospect_rut"] == "12.345.678-9"
-
-    def test_cylinder_item_saves_cylinder_id(self):
-        mock_client = MagicMock()
-        q_chain = _mock_chain(_make_response([{"id": "q-id"}]))
-        qi_chain = _mock_chain(_make_response([]))
-        mock_client.table.side_effect = [q_chain, qi_chain]
-
-        items = [ResolvedItem(list_price_id=None, format_code="GAS11N", description="Cilindro nuevo", quantity=1, unit_price_with_tax=85000, discount_pct=0.0, cylinder_id=2)]
-
-        with patch("quote_generator.supabase_client._get_client", return_value=mock_client):
-            save_quotation(5, "cust-1", "X", items, notes=None, branch_id="branch-1")
-
-        qi_inserted = qi_chain.insert.call_args[0][0]
-        assert qi_inserted[0]["cylinder_id"] == 2
-        assert qi_inserted[0]["list_price_id"] is None
+        params = client.rpc.call_args.args[1]
+        assert params["p_customer_id"] is None
+        assert params["p_prospect_name"] == "Comercio El Roble"
+        assert params["p_prospect_rut"] == "12.345.678-9"
