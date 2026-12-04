@@ -276,6 +276,7 @@ def generate_quotation():
             resolved,
             notes,
             branch_id=branch_id,
+            quote_date=today,
             prospect_name=prospect_name,
             prospect_rut=prospect_rut,
         )
