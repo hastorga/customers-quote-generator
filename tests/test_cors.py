@@ -63,3 +63,10 @@ def test_error_responses_still_carry_cors_headers(client, path, method, expected
     response = client.open(path, method=method, headers={"Origin": ALLOWED}, json={})
     assert response.status_code == expected_status
     assert response.headers[HEADER] == ALLOWED
+
+
+def test_filename_header_is_readable_by_the_app(client):
+    # Content-Disposition is not CORS-safelisted: unless it is exposed, the app
+    # cannot read the filename and falls back to one of its own.
+    response = client.open("/generate_quotation", method="POST", headers={"Origin": ALLOWED}, json={})
+    assert response.headers["Access-Control-Expose-Headers"] == "Content-Disposition"

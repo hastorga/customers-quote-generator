@@ -18,6 +18,7 @@ from quote_generator.core.constants import VALIDITY_DAYS
 from quote_generator.core.models import ClientInfo, QuoteDocument, QuoteItem
 from quote_generator.services.pdf_service import render_quote_pdf
 from quote_generator.utils.customers import detect_is_company
+from quote_generator.utils.filenames import quote_filename
 from quote_generator.supabase_client import (
     CallerRejected,
     _get_client,
@@ -61,6 +62,7 @@ def _cors(response: Response) -> Response:
         response.headers["Access-Control-Allow-Origin"] = origin
         response.headers["Access-Control-Allow-Methods"] = "POST, OPTIONS"
         response.headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type"
+        response.headers["Access-Control-Expose-Headers"] = "Content-Disposition"
     return response
 
 
@@ -207,7 +209,6 @@ def generate_quotation():
                 contact_name=contact_name,
                 is_company=detect_is_company(prospect_rut, prospect_name),  # type: ignore[arg-type]
             )
-            customer_slug = prospect_name.lower().replace(" ", "-")  # type: ignore[union-attr]
         else:
             customer = fetch_customer(customer_id)  # type: ignore[arg-type]
             client_info = ClientInfo(
@@ -216,7 +217,6 @@ def generate_quotation():
                 contact_name=contact_name,
                 is_company=detect_is_company(customer.rut, customer.name),
             )
-            customer_slug = customer.name.lower().replace(" ", "-")
 
         resolved = resolve_items(customer_id, items, today, is_prospect=is_prospect)
 
@@ -280,7 +280,7 @@ def generate_quotation():
             prospect_rut=prospect_rut,
         )
 
-        filename = f"quotation-{quote_number}-{customer_slug}.pdf"
+        filename = quote_filename(quote_number, client_info.company_name)
         response = Response(
             pdf_bytes,
             mimetype="application/pdf",

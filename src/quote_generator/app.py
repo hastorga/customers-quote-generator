@@ -7,6 +7,7 @@ from pathlib import Path
 from quote_generator.core.constants import VALIDITY_DAYS
 from quote_generator.core.models import ClientInfo, QuoteDocument, QuoteItem
 from quote_generator.utils.customers import detect_is_company
+from quote_generator.utils.filenames import quote_filename
 from quote_generator.services.pdf_service import render_quote_pdf
 from quote_generator.supabase_client import (
     _get_client,
@@ -64,8 +65,7 @@ def run() -> None:
     )
 
     Path("outputs").mkdir(parents=True, exist_ok=True)
-    customer_slug = customer.name.lower().replace(" ", "-")
-    output_path = str(Path("outputs") / f"quotation-{quote_number}-{customer_slug}.pdf")
+    output_path = str(Path("outputs") / quote_filename(quote_number, customer.name))
 
     document = QuoteDocument(
         quote_number=str(quote_number).zfill(3),
