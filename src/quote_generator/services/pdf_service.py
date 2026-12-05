@@ -127,7 +127,7 @@ class _Row:
 
 
 def render_quote_pdf(document: QuoteDocument, totals: PricingSummary) -> None:
-    pdf = canvas.Canvas(document.output_path, pagesize=LETTER)
+    pdf = canvas.Canvas(document.output, pagesize=LETTER)
     pdf.setTitle(f"{UI_STRINGS['quote_title']} N° {document.quote_number}")
 
     rows = [_price_row(item) for item in document.items]

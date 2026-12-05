@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 import os
 import sys
-import tempfile
+from io import BytesIO
 from pathlib import Path
 
 from flask import Flask, Response, jsonify, request
@@ -16,7 +16,6 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 from quote_generator.core.constants import VALIDITY_DAYS
 from quote_generator.core.models import ClientInfo, QuoteDocument, QuoteItem
 from quote_generator.services.pdf_service import render_quote_pdf
-from quote_generator.utils.customers import detect_is_company
 from quote_generator.utils.dates import today_in_chile
 from quote_generator.utils.errors import UserError
 from quote_generator.utils.filenames import quote_filename
@@ -219,7 +218,6 @@ def generate_quotation():
                 company_name=prospect_name,  # type: ignore[arg-type]
                 tax_id=prospect_rut,         # type: ignore[arg-type]
                 contact_name=contact_name,
-                is_company=detect_is_company(prospect_rut, prospect_name),  # type: ignore[arg-type]
             )
         else:
             customer = fetch_customer(customer_id)  # type: ignore[arg-type]
@@ -227,7 +225,6 @@ def generate_quotation():
                 company_name=customer.name,
                 tax_id=customer.rut,
                 contact_name=contact_name,
-                is_company=detect_is_company(customer.rut, customer.name),
             )
 
         resolved = resolve_items(customer_id, items, today, is_prospect=is_prospect)
@@ -262,9 +259,7 @@ def generate_quotation():
             total=total_gross,
         )
 
-        with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
-            tmp_path = tmp.name
-
+        pdf = BytesIO()
         document = QuoteDocument(
             quote_number=str(quote_number).zfill(3),
             issue_date=today,
@@ -272,14 +267,11 @@ def generate_quotation():
             client=client_info,
             items=quote_items,
             logo_path=LOGO_PATH,
-            output_path=tmp_path,
+            output=pdf,
             validity_days=VALIDITY_DAYS,
             notes=(notes or "").strip(),
         )
         render_quote_pdf(document, totals)
-        with open(tmp_path, "rb") as f:
-            pdf_bytes = f.read()
-        os.unlink(tmp_path)
 
         save_quotation(
             quote_number,
@@ -295,7 +287,7 @@ def generate_quotation():
 
         filename = quote_filename(quote_number, client_info.company_name)
         response = Response(
-            pdf_bytes,
+            pdf.getvalue(),
             mimetype="application/pdf",
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )

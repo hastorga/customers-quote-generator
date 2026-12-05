@@ -15,6 +15,7 @@ uv run quote-generator \
   --description "Despacho a Tiltil" \
   [--notes "texto opcional"]   # Generate PDF via CLI (requires SUPABASE_URL + SUPABASE_SERVICE_KEY)
 pytest                   # Run all tests
+uv run mypy              # Type check src/ and api/
 pytest tests/test_pricing.py  # Run a single test file
 ```
 
@@ -33,7 +34,11 @@ src/quote_generator/
 ├── supabase_client.py   # Live Supabase access: customers, prices, branches (issuer), quotations
 ├── utils/
 │   ├── pricing.py       # Tax-inclusive pricing calculations and CLP rounding
-│   └── formatting.py    # Chilean currency formatters (dots as thousands, commas as decimals)
+│   ├── discounts.py     # Prospect discount limits
+│   ├── dates.py         # The business date, in Chile
+│   ├── filenames.py     # Download name of a quote
+│   ├── formatting.py    # Chilean currency formatters (dots as thousands, commas as decimals)
+│   └── errors.py        # UserError: the only messages returned to the client
 └── app.py               # Orchestration entry point
 ```
 

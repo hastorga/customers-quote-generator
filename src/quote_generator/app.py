@@ -5,7 +5,6 @@ from pathlib import Path
 
 from quote_generator.core.constants import VALIDITY_DAYS
 from quote_generator.core.models import ClientInfo, QuoteDocument, QuoteItem
-from quote_generator.utils.customers import detect_is_company
 from quote_generator.utils.dates import today_in_chile
 from quote_generator.utils.filenames import quote_filename
 from quote_generator.services.pdf_service import render_quote_pdf
@@ -49,7 +48,6 @@ def run() -> None:
         company_name=customer.name,
         tax_id=customer.rut,
         contact_name=args.contact_name,
-        is_company=detect_is_company(customer.rut, customer.name),
     )
     quote_item = QuoteItem(
         name=first.format_code,
@@ -74,7 +72,7 @@ def run() -> None:
         client=client_info,
         items=[quote_item],
         logo_path="assets/abastible-logo-positivo.png",
-        output_path=output_path,
+        output=output_path,
         validity_days=VALIDITY_DAYS,
         notes=(args.notes or "").strip(),
     )

@@ -25,7 +25,7 @@ def _document(tmp_path, notes: str = "") -> QuoteDocument:
         client=ClientInfo(company_name="Cliente S.A.", tax_id="96.845.100-6"),
         items=[QuoteItem(name="A", quantity=2, unit_price_with_tax=1190, discount_percent=0.0)],
         logo_path="assets/abastible-logo-positivo.png",
-        output_path=str(tmp_path / "q.pdf"),
+        output=str(tmp_path / "q.pdf"),
         notes=notes,
     )
 
