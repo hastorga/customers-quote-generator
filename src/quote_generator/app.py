@@ -8,6 +8,14 @@ from quote_generator.services.quotation_service import create_quotation
 from quote_generator.utils.formatting import format_clp_int
 
 
+OUTPUT_DIR = Path("outputs")
+
+
+def _write(filename: str, pdf: bytes) -> None:
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    (OUTPUT_DIR / filename).write_bytes(pdf)
+
+
 def run() -> None:
     parser = argparse.ArgumentParser(description="Genera una cotización PDF desde Supabase")
     parser.add_argument("--customer-id", required=True, help="UUID del cliente en Supabase")
@@ -29,13 +37,11 @@ def run() -> None:
             "description": args.description,
         }],
     })
-    quote = create_quotation(request, args.branch_id, logo_path="assets/abastible-logo-positivo.png")
+    quote = create_quotation(
+        request, args.branch_id, logo_path="assets/abastible-logo-positivo.png", deliver=_write
+    )
 
-    output_path = Path("outputs") / quote.filename
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_bytes(quote.pdf)
-
-    print(f"PDF generado: {output_path}")
+    print(f"PDF generado: {OUTPUT_DIR / quote.filename}")
     print(f"Subtotal: $ {format_clp_int(quote.totals.subtotal)}")
     print(f"IVA 19%:  $ {format_clp_int(quote.totals.tax)}")
     print(f"Total:    $ {format_clp_int(quote.totals.total)}")

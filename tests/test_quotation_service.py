@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import sys
 from unittest.mock import MagicMock
 
 import pytest
 
+from quote_generator.app import run
 from quote_generator.core.models import IssuerInfo
 from quote_generator.core.quote_request import QuoteRequest, RequestedItem
 from quote_generator.services import quotation_service as service
@@ -85,3 +87,34 @@ def test_a_prospect_is_printed_from_the_request(steps):
     client = steps.render_quote_pdf.call_args.args[0].client
     assert (client.company_name, client.tax_id, client.contact_name) == ("Pro Uno", "1-9", "Ana")
     assert quote.filename == "cotizacion-7-pro-uno.pdf"
+
+
+def test_the_quote_is_delivered_after_printing_and_before_saving(steps):
+    service.create_quotation(REQUEST, "branch", "logo.png", deliver=steps.deliver)
+
+    names = [name for name, _args, _kwargs in steps.mock_calls]
+    assert names[-3:] == ["render_quote_pdf", "deliver", "save_quotation"]
+    assert steps.deliver.call_args.args[0] == "cotizacion-7-acme-spa.pdf"
+
+
+def test_a_quote_that_cannot_be_delivered_is_not_saved(steps):
+    steps.deliver.side_effect = OSError("disk full")
+
+    with pytest.raises(OSError):
+        service.create_quotation(REQUEST, "branch", "logo.png", deliver=steps.deliver)
+
+    steps.save_quotation.assert_not_called()
+
+
+def test_the_command_line_does_not_save_a_quote_it_cannot_write(steps, monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "outputs").write_text("a file where the folder should be")
+    monkeypatch.setattr(sys, "argv", [
+        "quote-generator", "--customer-id", "c1", "--branch-id", "b", "--contact-name", "Ana",
+        "--list-price-id", "lp", "--quantity", "1", "--description", "d",
+    ])
+
+    with pytest.raises(OSError):
+        run()
+
+    steps.save_quotation.assert_not_called()

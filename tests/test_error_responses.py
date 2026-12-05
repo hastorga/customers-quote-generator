@@ -54,3 +54,10 @@ def test_a_malformed_body_does_not_echo_the_exception(module):  # noqa: F811
     assert response.status_code == 400
     assert response.get_json() == {"error": "solicitud inválida"}
 
+
+def test_the_log_says_which_field_made_a_request_invalid(module, caplog):  # noqa: F811
+    with caplog.at_level(logging.WARNING):
+        response = _post(module, headers=AUTH, body={"customer_id": "c", "contact_name": 5})
+
+    assert response.get_json() == {"error": "solicitud inválida"}
+    assert "contact_name: int" in caplog.text

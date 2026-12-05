@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from quote_generator.core.quote_request import QuoteRequest, RequestedItem, parse_quote_request
@@ -83,3 +85,55 @@ def test_the_branch_is_only_required_when_asked_for():
     assert parse_quote_request(CUSTOMER).branch_id is None
     with pytest.raises(UserError, match="se requiere branch_id"):
         parse_quote_request(CUSTOMER, require_branch=True)
+
+
+@pytest.mark.parametrize("quantity", [2.9, True, "2.5"])
+def test_a_quantity_that_is_not_a_whole_number_is_refused(quantity):
+    with pytest.raises(UserError, match="quantity debe ser un entero"):
+        parse_quote_request({**CUSTOMER, "items": [{**REFILL, "quantity": quantity}]})
+
+
+@pytest.mark.parametrize("cylinder_id", [5.9, True])
+def test_a_cylinder_id_that_is_not_a_whole_number_is_refused(cylinder_id):
+    with pytest.raises(UserError, match="cylinder_id debe ser un entero"):
+        parse_quote_request({**CUSTOMER, "items": [{**CYLINDER, "cylinder_id": cylinder_id}]})
+
+
+def test_a_whole_number_written_as_a_float_is_accepted():
+    quote = parse_quote_request({**CUSTOMER, "items": [{**REFILL, "quantity": 2.0}]})
+
+    assert quote.items[0].quantity == 2
+
+
+def test_the_quantity_is_bounded():
+    at_the_limit = parse_quote_request({**CUSTOMER, "items": [{**REFILL, "quantity": 100_000}]})
+    assert at_the_limit.items[0].quantity == 100_000
+
+    with pytest.raises(UserError, match=r"items\[0\]: quantity debe ser <= 100000"):
+        parse_quote_request({**CUSTOMER, "items": [{**REFILL, "quantity": 100_001}]})
+
+
+@pytest.mark.parametrize("field", ["prospect_name", "prospect_rut"])
+def test_a_prospect_field_of_only_spaces_is_missing(field):
+    with pytest.raises(UserError, match="se requiere customer_id"):
+        parse_quote_request({**PROSPECT, field: "   "})
+
+
+def test_text_that_says_something_is_kept_as_written():
+    assert parse_quote_request({**CUSTOMER, "notes": "  nota  "}).notes == "  nota  "
+
+
+@pytest.mark.parametrize(
+    ("body", "detail"),
+    [
+        (None, "body: NoneType"),
+        ({**CUSTOMER, "contact_name": 5}, "contact_name: int"),
+        ({**CUSTOMER, "items": "ab"}, "items: str"),
+        ({**CUSTOMER, "items": [REFILL, 1]}, r"items\[1\]: int"),
+    ],
+)
+def test_an_invalid_request_says_what_failed_for_the_log_only(body, detail):
+    with pytest.raises(UserError, match="^solicitud inválida$") as raised:
+        parse_quote_request(body)
+
+    assert re.fullmatch(detail, raised.value.detail)

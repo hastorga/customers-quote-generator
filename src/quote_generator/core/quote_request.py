@@ -7,6 +7,9 @@ from dataclasses import dataclass
 from quote_generator.utils.errors import UserError
 
 INVALID_REQUEST = "solicitud inválida"
+# Far above any real order, and low enough that a quote is never refused by the database
+# after its number has been taken.
+MAX_QUANTITY = 100_000
 
 
 @dataclass(frozen=True)
@@ -52,7 +55,7 @@ def parse_quote_request(body: object, *, require_branch: bool = False) -> QuoteR
     the branch from.
     """
     if not isinstance(body, Mapping):
-        raise UserError(INVALID_REQUEST)
+        raise _invalid("body", body)
 
     branch_id = _text(body, "branch_id")
     customer_id = _text(body, "customer_id")
@@ -70,7 +73,7 @@ def parse_quote_request(body: object, *, require_branch: bool = False) -> QuoteR
 
     items = body.get("items") or []
     if not isinstance(items, list):
-        raise UserError(INVALID_REQUEST)
+        raise _invalid("items", items)
     if not items:
         raise UserError("items debe ser una lista no vacía")
 
@@ -86,18 +89,23 @@ def parse_quote_request(body: object, *, require_branch: bool = False) -> QuoteR
 
 
 def _text(body: Mapping[str, object], key: str) -> str | None:
-    """An optional text field; absent and empty are the same."""
+    """An optional text field; absent, empty and only spaces are the same."""
     value = body.get(key)
     if not value:
         return None
     if not isinstance(value, str):
-        raise UserError(INVALID_REQUEST)
-    return value
+        raise _invalid(key, value)
+    return value if value.strip() else None
+
+
+def _invalid(field: str, value: object) -> UserError:
+    """A body of the wrong shape. The log gets the field and its type, never its value."""
+    return UserError(INVALID_REQUEST, detail=f"{field}: {type(value).__name__}")
 
 
 def _item(index: int, item: object, is_prospect: bool) -> RequestedItem:
     if not isinstance(item, Mapping):
-        raise UserError(INVALID_REQUEST)
+        raise _invalid(f"items[{index}]", item)
 
     item_type = str(item.get("type") or "refill")
     if item_type not in ("refill", "cylinder"):
@@ -106,6 +114,8 @@ def _item(index: int, item: object, is_prospect: bool) -> RequestedItem:
     quantity = _integer(index, "quantity", item.get("quantity", 0))
     if quantity <= 0:
         raise UserError(f"items[{index}]: quantity debe ser > 0")
+    if quantity > MAX_QUANTITY:
+        raise UserError(f"items[{index}]: quantity debe ser <= {MAX_QUANTITY}")
     description = str(item.get("description") or "")
 
     if item_type == "cylinder":
@@ -127,7 +137,11 @@ def _item(index: int, item: object, is_prospect: bool) -> RequestedItem:
 
 
 def _integer(index: int, field: str, value: object) -> int:
+    refusal = UserError(f"items[{index}]: {field} debe ser un entero")
+    # int() would quietly turn 2.9 into 2 and true into 1.
+    if isinstance(value, bool) or (isinstance(value, float) and not value.is_integer()):
+        raise refusal
     try:
         return int(value)  # type: ignore[call-overload]
-    except (TypeError, ValueError, OverflowError):
-        raise UserError(f"items[{index}]: {field} debe ser un entero") from None
+    except (TypeError, ValueError):
+        raise refusal from None

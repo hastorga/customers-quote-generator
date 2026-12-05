@@ -1,6 +1,7 @@
 """Issuing a quote: the one use case behind both the API and the command line."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from io import BytesIO
 
@@ -28,8 +29,17 @@ class IssuedQuote:
     totals: PricingSummary
 
 
-def create_quotation(request: QuoteRequest, branch_id: str, logo_path: str) -> IssuedQuote:
-    """Price, number, print and save a quote for a branch the caller may write under."""
+def create_quotation(
+    request: QuoteRequest,
+    branch_id: str,
+    logo_path: str,
+    deliver: Callable[[str, bytes], None] | None = None,
+) -> IssuedQuote:
+    """Price, number, print and save a quote for a branch the caller may write under.
+
+    deliver(filename, pdf) runs before the quote is saved, for a caller that has to put the
+    document somewhere that can fail: a quote is never recorded without its document.
+    """
     today = today_in_chile()
 
     # Everything that can refuse the request runs before the number is taken, because
@@ -64,6 +74,9 @@ def create_quotation(request: QuoteRequest, branch_id: str, logo_path: str) -> I
         notes=(request.notes or "").strip(),
     )
     render_quote_pdf(document, totals)
+    filename = quote_filename(number, client.company_name)
+    if deliver is not None:
+        deliver(filename, pdf.getvalue())
 
     save_quotation(
         number,
@@ -79,7 +92,7 @@ def create_quotation(request: QuoteRequest, branch_id: str, logo_path: str) -> I
 
     return IssuedQuote(
         number=number,
-        filename=quote_filename(number, client.company_name),
+        filename=filename,
         pdf=pdf.getvalue(),
         totals=totals,
     )

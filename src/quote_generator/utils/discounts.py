@@ -15,7 +15,7 @@ def validate_prospect_discount(format_code: str, value: object) -> float:
     """
     try:
         discount = float(value)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise UserError("el descuento debe ser un número") from None
     if not math.isfinite(discount) or discount < 0:
         raise UserError("el descuento debe ser un número entre 0 y el máximo del formato")

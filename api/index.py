@@ -82,7 +82,7 @@ def _method_not_allowed(e: Exception) -> tuple[Response, int]:
 
 @app.errorhandler(UserError)
 def _refused(e: UserError) -> tuple[Response, int]:
-    logger.warning("Solicitud rechazada: %s", e)
+    logger.warning("Solicitud rechazada: %s%s", e, f" ({e.detail})" if e.detail else "")
     return jsonify({"error": str(e)}), 400
 
 
