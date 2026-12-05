@@ -27,8 +27,10 @@ This is a Python PDF quote generator for Abastible S.A. (Chilean gas distributor
 src/quote_generator/
 ├── core/
 │   ├── models.py        # Frozen dataclasses: IssuerInfo, ClientInfo, QuoteItem, QuoteDocument
+│   ├── quote_request.py # Parses and validates a request: QuoteRequest, RequestedItem
 │   └── constants.py     # Brand colors, UI strings (Spanish), COMPANY_NAME/COMPANY_TAX_ID, VALIDITY_DAYS
 ├── services/
+│   ├── quotation_service.py # The use case: price, number, print and save (API and CLI)
 │   ├── pdf_service.py   # ReportLab PDF rendering
 │   └── fonts.py         # Registers the Nunito Sans faces, falls back to Helvetica
 ├── supabase_client.py   # Live Supabase access: customers, prices, branches (issuer), quotations
@@ -39,7 +41,7 @@ src/quote_generator/
 │   ├── filenames.py     # Download name of a quote
 │   ├── formatting.py    # Chilean currency formatters (dots as thousands, commas as decimals)
 │   └── errors.py        # UserError: the only messages returned to the client
-└── app.py               # Orchestration entry point
+└── app.py               # Command-line entry point
 ```
 
 ## Key Concepts

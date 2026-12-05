@@ -3,20 +3,9 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from quote_generator.core.constants import VALIDITY_DAYS
-from quote_generator.core.models import ClientInfo, QuoteDocument, QuoteItem
-from quote_generator.utils.dates import today_in_chile
-from quote_generator.utils.filenames import quote_filename
-from quote_generator.services.pdf_service import render_quote_pdf
-from quote_generator.supabase_client import (
-    _get_client,
-    fetch_customer,
-    fetch_issuer,
-    resolve_items,
-    save_quotation,
-)
+from quote_generator.core.quote_request import parse_quote_request
+from quote_generator.services.quotation_service import create_quotation
 from quote_generator.utils.formatting import format_clp_int
-from quote_generator.utils.pricing import calculate_pricing
 
 
 def run() -> None:
@@ -30,67 +19,26 @@ def run() -> None:
     parser.add_argument("--notes", default=None, help="Notas opcionales para la cotización")
     args = parser.parse_args()
 
-    today = today_in_chile()
+    request = parse_quote_request({
+        "customer_id": args.customer_id,
+        "contact_name": args.contact_name,
+        "notes": args.notes,
+        "items": [{
+            "list_price_id": args.list_price_id,
+            "quantity": args.quantity,
+            "description": args.description,
+        }],
+    })
+    quote = create_quotation(request, args.branch_id, logo_path="assets/abastible-logo-positivo.png")
 
-    issuer = fetch_issuer(args.branch_id)
-    customer = fetch_customer(args.customer_id)
-    resolved = resolve_items(
-        args.customer_id,
-        [{"list_price_id": args.list_price_id, "quantity": args.quantity, "description": args.description}],
-        today,
-    )
-
-    rpc_result = _get_client().rpc("nextval_for_quote", {}).execute()
-    quote_number = int(rpc_result.data)  # type: ignore
-
-    first = resolved[0]
-    client_info = ClientInfo(
-        company_name=customer.name,
-        tax_id=customer.rut,
-        contact_name=args.contact_name,
-    )
-    quote_item = QuoteItem(
-        name=first.format_code,
-        quantity=first.quantity,
-        description=first.description,
-        unit_price_with_tax=first.unit_price_with_tax,
-        discount_percent=first.discount_pct,
-    )
-    pricing = calculate_pricing(
-        quantity=quote_item.quantity,
-        unit_price_with_tax=quote_item.unit_price_with_tax,
-        discount_percent=quote_item.discount_percent,
-    )
-
-    Path("outputs").mkdir(parents=True, exist_ok=True)
-    output_path = str(Path("outputs") / quote_filename(quote_number, customer.name))
-
-    document = QuoteDocument(
-        quote_number=str(quote_number).zfill(3),
-        issue_date=today,
-        issuer=issuer,
-        client=client_info,
-        items=[quote_item],
-        logo_path="assets/abastible-logo-positivo.png",
-        output=output_path,
-        validity_days=VALIDITY_DAYS,
-        notes=(args.notes or "").strip(),
-    )
-    render_quote_pdf(document, pricing)
-    save_quotation(
-        quote_number,
-        args.customer_id,
-        args.contact_name,
-        resolved,
-        args.notes,
-        branch_id=args.branch_id,
-        quote_date=today,
-    )
+    output_path = Path("outputs") / quote.filename
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_bytes(quote.pdf)
 
     print(f"PDF generado: {output_path}")
-    print(f"Subtotal: $ {format_clp_int(pricing.subtotal)}")
-    print(f"IVA 19%:  $ {format_clp_int(pricing.tax)}")
-    print(f"Total:    $ {format_clp_int(pricing.total)}")
+    print(f"Subtotal: $ {format_clp_int(quote.totals.subtotal)}")
+    print(f"IVA 19%:  $ {format_clp_int(quote.totals.tax)}")
+    print(f"Total:    $ {format_clp_int(quote.totals.total)}")
 
 
 if __name__ == "__main__":

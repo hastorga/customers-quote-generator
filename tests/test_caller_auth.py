@@ -8,6 +8,9 @@ from unittest.mock import MagicMock
 import pytest
 from postgrest.exceptions import APIError
 
+from quote_generator.services import quotation_service as service
+from quote_generator.utils.dates import today_in_chile
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ALLOWED = "https://abastible-llayllay.vercel.app"
 TOKEN_BRANCH = "a0000000-0000-0000-0000-000000000001"
@@ -39,19 +42,17 @@ def quote_pipeline(module, monkeypatch):
     from quote_generator.supabase_client import CustomerData, ResolvedItem
 
     issuer = IssuerInfo("ABASTIBLE S.A.", "91.806.000-6", "Oficina", "Calle 1", "123", "oficina@example.com")
-    monkeypatch.setattr(module, "fetch_issuer", lambda _id: issuer)
-    monkeypatch.setattr(module, "fetch_customer", lambda _id: CustomerData(name="Acme", rut="76.123.456-7"))
+    monkeypatch.setattr(service, "fetch_issuer", lambda _id: issuer)
+    monkeypatch.setattr(service, "fetch_customer", lambda _id: CustomerData(name="Acme", rut="76.123.456-7"))
     monkeypatch.setattr(
-        module,
+        service,
         "resolve_items",
         lambda *_args, **_kwargs: [ResolvedItem("lp", "11", "", 2, 20000, 0.0)],
     )
-    service_client = MagicMock()
-    service_client.rpc.return_value.execute.return_value.data = 91
-    monkeypatch.setattr(module, "_get_client", lambda: service_client)
-    monkeypatch.setattr(module, "render_quote_pdf", lambda *_args: None)
+    monkeypatch.setattr(service, "next_quote_number", lambda: 91)
+    monkeypatch.setattr(service, "render_quote_pdf", lambda *_args: None)
     save = MagicMock()
-    monkeypatch.setattr(module, "save_quotation", save)
+    monkeypatch.setattr(service, "save_quotation", save)
     return save
 
 
@@ -90,7 +91,7 @@ def test_request_without_token_still_works_while_auth_is_optional(module, monkey
 
     assert response.status_code == 200
     assert quote_pipeline.call_args.kwargs["branch_id"] == OTHER_BRANCH
-    assert quote_pipeline.call_args.kwargs["quote_date"] == module.today_in_chile()
+    assert quote_pipeline.call_args.kwargs["quote_date"] == today_in_chile()
 
 
 def test_rejected_token_is_answered_with_its_status(module, monkeypatch, quote_pipeline):
@@ -192,7 +193,7 @@ def test_the_response_carries_the_rendered_pdf(module, monkeypatch, quote_pipeli
     from quote_generator.services.pdf_service import render_quote_pdf
 
     monkeypatch.setattr(module, "authorize_caller", MagicMock(return_value=TOKEN_BRANCH))
-    monkeypatch.setattr(module, "render_quote_pdf", render_quote_pdf)
+    monkeypatch.setattr(service, "render_quote_pdf", render_quote_pdf)
 
     response = _post(module, headers={"Authorization": "Bearer user-token"})
 

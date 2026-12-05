@@ -5,6 +5,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from quote_generator.services import quotation_service as service
 from test_caller_auth import _post, module, quote_pipeline  # noqa: F401  (fixtures)
 
 SECRET = 'relation "public.customers" does not exist'
@@ -22,7 +23,8 @@ def authorized(module, monkeypatch):  # noqa: F811
 def test_unexpected_failures_answer_a_generic_500_and_log_the_cause(
     module, monkeypatch, quote_pipeline, caplog, failing, error  # noqa: F811
 ):
-    monkeypatch.setattr(module, failing, MagicMock(side_effect=error))
+    target = module if failing == "authorize_caller" else service
+    monkeypatch.setattr(target, failing, MagicMock(side_effect=error))
 
     with caplog.at_level(logging.ERROR):
         response = _post(module, headers=AUTH)
@@ -37,7 +39,7 @@ def test_messages_written_for_the_user_still_reach_them(module, monkeypatch, quo
     from quote_generator.utils.errors import UserError
 
     monkeypatch.setattr(
-        module, "resolve_items", MagicMock(side_effect=UserError("El descuento máximo es 38%"))
+        service, "resolve_items", MagicMock(side_effect=UserError("El descuento máximo es 38%"))
     )
 
     response = _post(module, headers=AUTH)
@@ -49,6 +51,6 @@ def test_messages_written_for_the_user_still_reach_them(module, monkeypatch, quo
 def test_a_malformed_body_does_not_echo_the_exception(module):  # noqa: F811
     response = _post(module, headers=AUTH, body={"customer_id": "c", "items": [1]})
 
-    assert response.status_code in (400, 500)
-    assert "object" not in response.get_json()["error"]
+    assert response.status_code == 400
+    assert response.get_json() == {"error": "solicitud inválida"}
 
