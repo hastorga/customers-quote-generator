@@ -60,15 +60,13 @@ def authorize_caller(
             "Content-Type": "application/json",
         },
     )
+    params: dict[str, Any] = {
+        "p_customer_id": customer_id,
+        "p_list_price_ids": list_price_ids,
+        "p_cylinder_ids": cylinder_ids,
+    }
     try:
-        result = client.rpc(
-            "authorize_quotation",
-            {
-                "p_customer_id": customer_id,
-                "p_list_price_ids": list_price_ids,
-                "p_cylinder_ids": cylinder_ids,
-            },
-        ).execute()
+        result = client.rpc("authorize_quotation", params).execute()
     except APIError as error:
         code = error.code or ""
         if code in _TOKEN_ERROR_CODES or "JWT" in (error.message or ""):

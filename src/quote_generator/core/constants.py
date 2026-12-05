@@ -1,18 +1,15 @@
 from reportlab.lib import colors
 
-try:
-    from dotenv import load_dotenv
-except ModuleNotFoundError:  # pragma: no cover
-    # Reading .env is a local-development convenience; the deployed function
-    # gets its configuration injected by the platform. Missing the package must
-    # never be able to take the service down at import time, as it once did.
-    def load_dotenv() -> None:
-        return None
-
-
 # Makes a local .env work the way the deployed environment already does, where
 # Vercel injects these directly. Existing environment variables win.
-load_dotenv()
+try:
+    from dotenv import load_dotenv
+
+    load_dotenv()
+except ModuleNotFoundError:  # pragma: no cover
+    # Reading .env is a local-development convenience. Missing the package must
+    # never be able to take the service down at import time, as it once did.
+    pass
 
 
 def split_print_lines(raw: str | None) -> tuple[str, ...]:
@@ -49,8 +46,6 @@ COMPANY_TAX_ID = "91.806.000-6"
 
 # PDF Layout Defaults
 VALIDITY_DAYS = 10
-TAX_RATE = 0.19
-
 # Highest discount a prospect quote may ask for, by format, as a fraction.
 # 15 kg, VM aluminium and 45 kg are the distributor's commercial ceilings; 5 and
 # 11 kg have none on file, so they take the highest in force on 2026-12-04.
@@ -94,11 +89,6 @@ UI_STRINGS = {
     "issuer": "De",
     "to": "Para",
     "attention": "At.",
-    "natural_person": "NOMBRE:",
-    "company": "EMPRESA:",
-    "address": "DIRECCIÓN:",
-    "city": "CIUDAD:",
-    "date": "Fecha:",
     "table_item": "Detalle",
     "table_qty": "Cant.",
     "table_unit_net": "P. unit. neto",

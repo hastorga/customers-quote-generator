@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
+from typing import BinaryIO
 
 
 @dataclass(frozen=True)
@@ -38,7 +39,6 @@ class ClientInfo:
     company_name: str
     tax_id: str
     contact_name: str = ""
-    is_company: bool = True
 
 
 @dataclass(frozen=True)
@@ -58,6 +58,6 @@ class QuoteDocument:
     client: ClientInfo
     items: list[QuoteItem]
     logo_path: str
-    output_path: str
+    output: str | BinaryIO  # where the PDF is written: a file path or a binary stream
     validity_days: int = 10
     notes: str = ""

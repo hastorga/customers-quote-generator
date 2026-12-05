@@ -1,6 +1,6 @@
 [project]
 name = "customers-quote-generator"
-version = "0.4.4"
+version = "0.4.5"
 description = "Generate customer quote PDFs with ReportLab"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -27,6 +27,14 @@ package = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/quote_generator"]
+
+[tool.mypy]
+files = ["src", "api"]
+
+[[tool.mypy.overrides]]
+# ReportLab ships no type information.
+module = ["reportlab.*"]
+ignore_missing_imports = true
 
 [dependency-groups]
 dev = [
