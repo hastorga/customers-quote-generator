@@ -6,6 +6,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from quote_generator.core.constants import COMPANY_NAME, COMPANY_TAX_ID
+from quote_generator.utils.errors import UserError
 from quote_generator.supabase_client import (
     CustomerData,
     CylinderData,
@@ -239,7 +240,7 @@ class TestResolveItems:
     def _setup_client(self, lp_data: dict, disc_data: list) -> MagicMock:
         mock_client = MagicMock()
 
-        lp_chain = _mock_chain(_make_response(lp_data))
+        lp_chain = _mock_chain(_make_response([lp_data]))
         disc_chain = _mock_chain(_make_response(disc_data))
 
         # First call → list_prices, second call → customer_discounts
@@ -283,9 +284,9 @@ class TestResolveItems:
 
     def test_resolves_multiple_items(self):
         mock_client = MagicMock()
-        lp1 = _mock_chain(_make_response({"id": "lp-1", "format_code": "A", "price": 1000}))
+        lp1 = _mock_chain(_make_response([{"id": "lp-1", "format_code": "A", "price": 1000}]))
         disc1 = _mock_chain(_make_response([]))
-        lp2 = _mock_chain(_make_response({"id": "lp-2", "format_code": "B", "price": 2000}))
+        lp2 = _mock_chain(_make_response([{"id": "lp-2", "format_code": "B", "price": 2000}]))
         disc2 = _mock_chain(_make_response([{"discount": "10"}]))
         mock_client.table.side_effect = [lp1, disc1, lp2, disc2]
 
@@ -307,7 +308,7 @@ class TestResolveItems:
     def test_prospect_refill_uses_request_discount(self):
         lp_data = {"id": "lp-1", "format_code": "GAS11N", "price": 11900}
         mock_client = MagicMock()
-        mock_client.table.return_value = _mock_chain(_make_response(lp_data))
+        mock_client.table.return_value = _mock_chain(_make_response([lp_data]))
 
         with patch("quote_generator.supabase_client._get_client", return_value=mock_client):
             result = resolve_items(
@@ -324,7 +325,7 @@ class TestResolveItems:
     def test_prospect_refill_over_the_cap_is_refused(self):
         lp_data = {"id": "lp-1", "format_code": "GAS45N", "price": 34450}
         mock_client = MagicMock()
-        mock_client.table.return_value = _mock_chain(_make_response(lp_data))
+        mock_client.table.return_value = _mock_chain(_make_response([lp_data]))
 
         with patch("quote_generator.supabase_client._get_client", return_value=mock_client):
             with pytest.raises(ValueError, match="38%"):
@@ -334,6 +335,21 @@ class TestResolveItems:
                     self._REF,
                     is_prospect=True,
                 )
+
+    @pytest.mark.parametrize("is_prospect", [False, True])
+    def test_an_expired_price_is_refused_naming_the_item(self, is_prospect):
+        valid = {"id": "lp-1", "format_code": "GAS11N", "price": 11900}
+        chains = [_mock_chain(_make_response([valid]))]
+        if not is_prospect:
+            chains.append(_mock_chain(_make_response([])))
+        chains.append(_mock_chain(_make_response([])))  # the second price is gone
+        mock_client = MagicMock()
+        mock_client.table.side_effect = chains
+        items = [{"list_price_id": price, "quantity": 1, "discount_pct": 0} for price in ("lp-1", "lp-old")]
+
+        with patch("quote_generator.supabase_client._get_client", return_value=mock_client):
+            with pytest.raises(UserError, match="ítem 2 ya no está vigente"):
+                resolve_items("cust-1", items, self._REF, is_prospect=is_prospect)
 
     def test_cylinder_item_resolved_from_cylinders_table(self):
         cyl_data = {"id": 2, "name": "11 Kg", "cylinder_price": 85000, "format_code": "GAS11N"}
@@ -361,7 +377,7 @@ class TestResolveItems:
         # row, otherwise the stale discount leaks into the quotation.
         lp_data = {"id": "lp-1", "format_code": "GAS05N", "price": 16400}
         disc_chain = _mock_chain(_make_response([{"discount": "0.20"}]))
-        lp_chain = _mock_chain(_make_response(lp_data))
+        lp_chain = _mock_chain(_make_response([lp_data]))
         mock_client = MagicMock()
         mock_client.table.side_effect = [lp_chain, disc_chain]
 
@@ -381,7 +397,7 @@ class TestResolveItems:
 
     def test_list_price_query_uses_exclusive_valid_until(self):
         lp_data = {"id": "lp-1", "format_code": "GAS05N", "price": 16400}
-        lp_chain = _mock_chain(_make_response(lp_data))
+        lp_chain = _mock_chain(_make_response([lp_data]))
         disc_chain = _mock_chain(_make_response([]))
         mock_client = MagicMock()
         mock_client.table.side_effect = [lp_chain, disc_chain]
