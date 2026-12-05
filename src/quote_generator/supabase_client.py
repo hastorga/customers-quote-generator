@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from datetime import date
+from functools import lru_cache
 from typing import Any, cast
 from uuid import UUID
 
@@ -16,7 +17,14 @@ from quote_generator.utils.discounts import validate_prospect_discount
 from quote_generator.utils.errors import UserError
 
 
+@lru_cache(maxsize=1)
 def _get_client() -> Client:
+    """The service-role client, built once per process.
+
+    Reusing it keeps its connection open across queries and across requests served by the
+    same instance. It holds no caller state: authorize_caller() builds its own client with
+    the user's token.
+    """
     url = os.environ["SUPABASE_URL"]
     key = os.environ["SUPABASE_SERVICE_KEY"]
     return create_client(url, key)
@@ -235,7 +243,7 @@ def resolve_items(
     ref = reference_date.isoformat()
     resolved = []
 
-    for item in items:
+    for position, item in enumerate(items, start=1):
         item_type = str(item.get("type") or "refill")
         quantity = int(item["quantity"])
         description = str(item.get("description") or "")
@@ -263,10 +271,18 @@ def resolve_items(
             .eq("id", list_price_id)
             .lte("valid_from", ref)
             .or_(f"valid_until.is.null,valid_until.gt.{ref}")
-            .single()
+            .limit(1)
             .execute()
         )
-        lp = cast(dict[str, Any], lp_row.data)
+        # limit(1) rather than single(): a price that expired while the form was open has to
+        # come back as an empty list, to be told to the user, not as a PostgREST error.
+        lp_rows = cast(list[dict[str, Any]], lp_row.data or [])
+        if not lp_rows:
+            raise UserError(
+                f"El precio del ítem {position} ya no está vigente. "
+                "Recarga la página y vuelve a elegir el producto."
+            )
+        lp = lp_rows[0]
         format_code = str(lp["format_code"])
         unit_price = int(lp["price"])
 
