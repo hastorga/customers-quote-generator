@@ -6,6 +6,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from quote_generator.core.constants import COMPANY_NAME, COMPANY_TAX_ID
+from quote_generator.core.quote_request import RequestedItem
 from quote_generator.utils.errors import UserError
 from quote_generator.supabase_client import (
     CustomerData,
@@ -255,7 +256,7 @@ class TestResolveItems:
         with patch("quote_generator.supabase_client._get_client", return_value=mock_client):
             result = resolve_items(
                 "cust-1",
-                [{"list_price_id": "lp-1", "quantity": 10, "description": "Despacho"}],
+                [RequestedItem(list_price_id="lp-1", quantity=10, description="Despacho")],
                 self._REF,
             )
 
@@ -276,7 +277,7 @@ class TestResolveItems:
         with patch("quote_generator.supabase_client._get_client", return_value=mock_client):
             result = resolve_items(
                 "cust-no-discount",
-                [{"list_price_id": "lp-2", "quantity": 1, "description": "Test"}],
+                [RequestedItem(list_price_id="lp-2", quantity=1, description="Test")],
                 self._REF,
             )
 
@@ -294,8 +295,8 @@ class TestResolveItems:
             result = resolve_items(
                 "cust-1",
                 [
-                    {"list_price_id": "lp-1", "quantity": 5, "description": "Item A"},
-                    {"list_price_id": "lp-2", "quantity": 3, "description": "Item B"},
+                    RequestedItem(list_price_id="lp-1", quantity=5, description="Item A"),
+                    RequestedItem(list_price_id="lp-2", quantity=3, description="Item B"),
                 ],
                 self._REF,
             )
@@ -313,7 +314,7 @@ class TestResolveItems:
         with patch("quote_generator.supabase_client._get_client", return_value=mock_client):
             result = resolve_items(
                 None,
-                [{"type": "refill", "list_price_id": "lp-1", "quantity": 5, "discount_pct": 0.12, "description": "Gas"}],
+                [RequestedItem(list_price_id="lp-1", quantity=5, discount_pct=0.12, description="Gas")],
                 self._REF,
                 is_prospect=True,
             )
@@ -331,7 +332,7 @@ class TestResolveItems:
             with pytest.raises(ValueError, match="38%"):
                 resolve_items(
                     None,
-                    [{"list_price_id": "lp-1", "quantity": 1, "discount_pct": 0.5}],
+                    [RequestedItem(list_price_id="lp-1", quantity=1, discount_pct=0.5)],
                     self._REF,
                     is_prospect=True,
                 )
@@ -345,7 +346,7 @@ class TestResolveItems:
         chains.append(_mock_chain(_make_response([])))  # the second price is gone
         mock_client = MagicMock()
         mock_client.table.side_effect = chains
-        items = [{"list_price_id": price, "quantity": 1, "discount_pct": 0} for price in ("lp-1", "lp-old")]
+        items = [RequestedItem(list_price_id=price, quantity=1, discount_pct=0) for price in ("lp-1", "lp-old")]
 
         with patch("quote_generator.supabase_client._get_client", return_value=mock_client):
             with pytest.raises(UserError, match="ítem 2 ya no está vigente"):
@@ -359,7 +360,7 @@ class TestResolveItems:
         with patch("quote_generator.supabase_client._get_client", return_value=mock_client):
             result = resolve_items(
                 None,
-                [{"type": "cylinder", "cylinder_id": 2, "quantity": 1, "description": "Cilindro nuevo"}],
+                [RequestedItem(cylinder_id=2, quantity=1, description="Cilindro nuevo")],
                 self._REF,
             )
 
@@ -385,7 +386,7 @@ class TestResolveItems:
         with patch("quote_generator.supabase_client._get_client", return_value=mock_client):
             result = resolve_items(
                 "cust-panquehue",
-                [{"list_price_id": "lp-1", "quantity": 1, "description": "Recarga 5kg"}],
+                [RequestedItem(list_price_id="lp-1", quantity=1, description="Recarga 5kg")],
                 ref,
             )
 
@@ -406,7 +407,7 @@ class TestResolveItems:
         with patch("quote_generator.supabase_client._get_client", return_value=mock_client):
             resolve_items(
                 "cust-1",
-                [{"list_price_id": "lp-1", "quantity": 1, "description": "Recarga"}],
+                [RequestedItem(list_price_id="lp-1", quantity=1, description="Recarga")],
                 ref,
             )
 
@@ -421,7 +422,7 @@ class TestResolveItems:
             with pytest.raises(ValueError, match="no tiene precio de envase"):
                 resolve_items(
                     None,
-                    [{"type": "cylinder", "cylinder_id": 3, "quantity": 1}],
+                    [RequestedItem(cylinder_id=3, quantity=1)],
                     self._REF,
                 )
 

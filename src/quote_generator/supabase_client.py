@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from functools import lru_cache
@@ -13,6 +14,7 @@ from supabase import Client, create_client
 
 from quote_generator.core.constants import COMPANY_NAME, COMPANY_TAX_ID, split_print_lines
 from quote_generator.core.models import IssuerInfo
+from quote_generator.core.quote_request import RequestedItem
 from quote_generator.utils.discounts import validate_prospect_discount
 from quote_generator.utils.errors import UserError
 
@@ -229,32 +231,28 @@ def fetch_cylinder(cylinder_id: int) -> CylinderData:
 
 def resolve_items(
     customer_id: str | None,
-    items: list[dict[str, Any]],
+    items: Sequence[RequestedItem],
     reference_date: date,
     is_prospect: bool = False,
 ) -> list[ResolvedItem]:
     """Resolve prices and discounts for each item.
 
-    Item types:
-    - "refill" (default): looks up list_prices; discount from customer_discounts or request.
-    - "cylinder": looks up cylinders.cylinder_price; discount is always 0.
+    Item kinds:
+    - refill: looks up list_prices; discount from customer_discounts or the request.
+    - cylinder: looks up cylinders.cylinder_price; discount is always 0.
     """
     client = _get_client()
     ref = reference_date.isoformat()
     resolved = []
 
     for position, item in enumerate(items, start=1):
-        item_type = str(item.get("type") or "refill")
-        quantity = int(item["quantity"])
-        description = str(item.get("description") or "")
-
-        if item_type == "cylinder":
-            cylinder = fetch_cylinder(int(item["cylinder_id"]))
+        if item.cylinder_id is not None:
+            cylinder = fetch_cylinder(item.cylinder_id)
             resolved.append(ResolvedItem(
                 list_price_id=None,
                 format_code=cylinder.format_code,
-                description=description,
-                quantity=quantity,
+                description=item.description,
+                quantity=item.quantity,
                 unit_price_with_tax=cylinder.cylinder_price,
                 discount_pct=0.0,
                 cylinder_id=cylinder.id,
@@ -263,7 +261,7 @@ def resolve_items(
             continue
 
         # refill item
-        list_price_id = str(item["list_price_id"])
+        list_price_id = item.list_price_id
 
         lp_row = (
             client.table("list_prices")
@@ -287,7 +285,7 @@ def resolve_items(
         unit_price = int(lp["price"])
 
         if is_prospect:
-            discount_pct = validate_prospect_discount(format_code, item["discount_pct"])
+            discount_pct = validate_prospect_discount(format_code, item.discount_pct)
         else:
             disc_rows = (
                 client.table("customer_discounts")
@@ -306,13 +304,19 @@ def resolve_items(
         resolved.append(ResolvedItem(
             list_price_id=list_price_id,
             format_code=format_code,
-            description=description,
-            quantity=quantity,
+            description=item.description,
+            quantity=item.quantity,
             unit_price_with_tax=unit_price,
             discount_pct=discount_pct,
         ))
 
     return resolved
+
+
+def next_quote_number() -> int:
+    """Take the next number from the sequence; a number taken is never given again."""
+    result = _get_client().rpc("nextval_for_quote", {}).execute()
+    return int(cast(int, result.data))
 
 
 def save_quotation(
