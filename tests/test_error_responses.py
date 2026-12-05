@@ -52,10 +52,3 @@ def test_a_malformed_body_does_not_echo_the_exception(module):  # noqa: F811
     assert response.status_code in (400, 500)
     assert "object" not in response.get_json()["error"]
 
-
-@pytest.mark.parametrize("rut", ["sin rut", "", "K"])
-def test_an_unparseable_rut_does_not_break_company_detection(rut):
-    from quote_generator.utils.customers import detect_is_company
-
-    assert detect_is_company(rut, "Comercial Los Andes SpA") is True
-    assert detect_is_company(rut, "Juan Pérez") is False

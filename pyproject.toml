@@ -28,6 +28,14 @@ package = true
 [tool.hatch.build.targets.wheel]
 packages = ["src/quote_generator"]
 
+[tool.mypy]
+files = ["src", "api"]
+
+[[tool.mypy.overrides]]
+# ReportLab ships no type information.
+module = ["reportlab.*"]
+ignore_missing_imports = true
+
 [dependency-groups]
 dev = [
     "mypy>=2.4.1",

@@ -28,7 +28,7 @@ def _document(issuer: IssuerInfo) -> QuoteDocument:
         client=ClientInfo(company_name="Cliente S.A.", tax_id="96.845.100-6"),
         items=[],
         logo_path="assets/abastible-logo-positivo.png",
-        output_path="outputs/unused.pdf",
+        output="outputs/unused.pdf",
     )
 
 

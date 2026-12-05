@@ -186,3 +186,17 @@ def test_authorize_caller_maps_database_refusals(postgrest, code, message, statu
     with pytest.raises(CallerRejected) as raised:
         authorize_caller("user-token", None, [], [])
     assert raised.value.status == status
+
+
+def test_the_response_carries_the_rendered_pdf(module, monkeypatch, quote_pipeline):
+    from quote_generator.services.pdf_service import render_quote_pdf
+
+    monkeypatch.setattr(module, "authorize_caller", MagicMock(return_value=TOKEN_BRANCH))
+    monkeypatch.setattr(module, "render_quote_pdf", render_quote_pdf)
+
+    response = _post(module, headers={"Authorization": "Bearer user-token"})
+
+    assert response.status_code == 200
+    assert response.data.startswith(b"%PDF")
+    assert response.data.rstrip().endswith(b"%%EOF")
+    assert response.headers["Content-Disposition"] == 'attachment; filename="cotizacion-91-acme.pdf"'

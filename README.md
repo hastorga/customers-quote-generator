@@ -18,7 +18,7 @@ Create a `.env` file at the project root (not committed):
 SUPABASE_URL=https://<project>.supabase.co
 SUPABASE_SERVICE_KEY=<service_role_key>
 SUPABASE_ANON_KEY=<anon_key>
-# Refuse requests without a user token (401). Leave unset until every client sends one.
+# Refuse requests without a user token (401). On in production.
 QUOTATION_REQUIRE_AUTH=true
 ```
 
@@ -62,70 +62,78 @@ The API will be available at `http://localhost:5001`.
 
 ### Generate a quote
 
+A request needs the signed-in user's token when `QUOTATION_REQUIRE_AUTH=true` (as in
+production); without that variable a `branch_id` in the body is enough.
+
 ```bash
 curl -X POST http://localhost:5001/generate_quotation \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <user access token>" \
   -d '{
     "customer_id": "<uuid>",
     "contact_name": "Contact Name",
     "notes": "Optional notes",
     "items": [
-      {
-        "list_price_id": "<uuid>",
-        "quantity": 10,
-        "description": "11 kg refill"
-      }
+      { "list_price_id": "<uuid>", "quantity": 10, "description": "11 kg refill" },
+      { "type": "cylinder", "cylinder_id": 5, "quantity": 1 }
     ]
   }' \
   --output quote.pdf
 ```
 
-The response is the PDF as `application/pdf`.
+A prospect sends `prospect_name` and `prospect_rut` instead of `customer_id`, and a
+`discount_pct` on every refill. The response is the PDF as `application/pdf`, named
+`cotizacion-<number>-<customer-name>.pdf`.
 
 ## Project structure
 
 ```
 api/
-└── index.py              # Flask app — entry point for Vercel and local development
+└── index.py              # Flask app: entry point for Vercel and local development
 
 src/quote_generator/
 ├── core/
 │   ├── models.py         # Frozen dataclasses: IssuerInfo, ClientInfo, QuoteItem, QuoteDocument
-│   └── constants.py      # Brand colors, Spanish UI strings, company identity, validity days
+│   └── constants.py      # Brand colors, Spanish UI strings, validity days, discount caps
 ├── services/
-│   └── pdf_service.py    # PDF layout and rendering with ReportLab
+│   ├── pdf_service.py    # PDF layout and rendering with ReportLab
+│   └── fonts.py          # Brand fonts, falling back to Helvetica
 ├── utils/
 │   ├── pricing.py        # Tax-inclusive pricing calculations and CLP rounding
-│   └── formatting.py     # Chilean currency formatters (dot thousands, comma decimal)
-├── supabase_client.py    # Fetches customers, prices, discounts; saves quotations
+│   ├── discounts.py      # Prospect discount limits
+│   ├── dates.py          # The business date, in Chile
+│   ├── filenames.py      # Download name of a quote
+│   ├── formatting.py     # Chilean currency formatters (dot thousands, comma decimal)
+│   └── errors.py         # UserError: messages that may reach the client
+├── supabase_client.py    # Authorizes the caller, reads prices and discounts, saves quotations
 └── app.py                # CLI entry point (quote-generator)
 
-assets/
-└── abastible-logo.png
-
-tests/
-├── test_pricing.py
-└── test_supabase_client.py
-
+assets/                   # Logos and fonts
+tests/                    # Pytest suite
 vercel.json               # Serverless deployment configuration
 ```
 
-## Tests
+## Tests and types
 
 ```bash
-pytest
-pytest tests/test_pricing.py   # single file
+uv run pytest
+uv run pytest tests/test_pricing.py   # single file
+uv run mypy
 ```
+
+Both run on every pull request to `dev` and `main`.
 
 ## Deploying to Vercel
 
-`vercel.json` configures `api/index.py` as a Python function and bundles `src/` and `assets/`.
-The environment variables (`SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_ANON_KEY`, and `QUOTATION_REQUIRE_AUTH` once every client sends a token) must be set in the Vercel project settings.
-
-```bash
-vercel deploy --prod
-```
+Vercel deploys on push: `main` goes to production, other branches get a preview.
+`vercel.json` sends every path to the `api/index.py` function and bundles `src/` and `assets/`
+with it. `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_ANON_KEY` and
+`QUOTATION_REQUIRE_AUTH` are set in the Vercel project settings. The database functions the
+service calls are migrations of the `abastible-sales-vue` repository.
 
 ## Pricing model
 
-Unit prices stored in Supabase already include 19% VAT. `calculate_pricing()` extracts the net price by dividing by 1.19, applies the customer discount on the net, then recomputes VAT on top. Only the final subtotal and tax amounts are rounded to integer CLP.
+Unit prices stored in Supabase already include 19% VAT. `calculate_pricing()` discounts the
+tax-included unit price, rounds it to the peso with ties going down (as SAP does) and
+multiplies by the quantity. The net subtotal is derived from that line total and the VAT is
+the remainder, so the printed rows always add up.
