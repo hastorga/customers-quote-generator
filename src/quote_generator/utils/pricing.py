@@ -18,7 +18,7 @@ class PricingSummary:
     # is what customers ask for, and this is the only net figure that multiplies
     # back to the line's net total — the list-price `unit_price_net` above does
     # not. Defaults to 0.0 so callers that build a document-level summary by
-    # summing lines (api/index.py) need not supply a per-unit value.
+    # summing lines (services/quotation_service.py) need not supply a per-unit value.
     unit_price_net_discounted: float = 0.0
 
 

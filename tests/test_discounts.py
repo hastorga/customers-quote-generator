@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 
+from quote_generator.utils.errors import UserError
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from quote_generator.utils.discounts import validate_prospect_discount  # noqa: E402
@@ -38,3 +40,8 @@ def test_accepts_up_to_the_cap_as_the_app_sends_it(format_code, cap):
 def test_refuses_anything_else(format_code, value, message):
     with pytest.raises(ValueError, match=message):
         validate_prospect_discount(format_code, value)
+
+
+def test_a_discount_too_large_to_be_a_number_is_refused():
+    with pytest.raises(UserError, match="debe ser un número"):
+        validate_prospect_discount("GAS15N", 10**400)

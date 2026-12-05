@@ -94,8 +94,10 @@ api/
 src/quote_generator/
 ├── core/
 │   ├── models.py         # Frozen dataclasses: IssuerInfo, ClientInfo, QuoteItem, QuoteDocument
+│   ├── quote_request.py  # Parses and validates what is asked of the service
 │   └── constants.py      # Brand colors, Spanish UI strings, validity days, discount caps
 ├── services/
+│   ├── quotation_service.py # Issues a quote: price, number, print and save
 │   ├── pdf_service.py    # PDF layout and rendering with ReportLab
 │   └── fonts.py          # Brand fonts, falling back to Helvetica
 ├── utils/
